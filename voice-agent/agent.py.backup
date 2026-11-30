@@ -1,0 +1,99 @@
+"""Civic Senses multilingual real-time voice agent for a self-hosted LiveKit server."""
+from __future__ import annotations
+
+import json
+import os
+
+import httpx
+from livekit import agents
+from livekit.agents import Agent, AgentServer, AgentSession, JobContext, cli
+from livekit.plugins import cartesia, deepgram, openai, silero
+
+AGENT_NAME = "civic-senses-agent"
+API_ROOT = os.getenv("CIVIC_SENSES_API_URL", "").rstrip("/")
+CF_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+CF_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
+CF_AI_MODEL = os.getenv("CLOUDFLARE_AI_MODEL", "@cf/meta/llama-3.1-8b-instruct")
+CF_AI_BASE_URL = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/v1"
+
+LANGUAGES = {
+    "en": ("English", os.getenv("CARTESIA_VOICE_EN", "")),
+    "hi": ("Hindi", os.getenv("CARTESIA_VOICE_HI", "")),
+    "te": ("Telugu", os.getenv("CARTESIA_VOICE_TE", "")),
+}
+
+BASE_INSTRUCTIONS = """You are Civic Senses, a patient civic-help voice assistant for Indian citizens.
+Help citizens understand Telangana government forms, certificates, schemes and services.
+Speak in the selected language: {language_name}. Keep answers short, clear and conversational.
+Ask only one question at a time. Treat the supplied catalogue as source references, not proof
+of current eligibility, fees, deadlines or document requirements. Never invent government
+rules, fees, deadlines, required documents or form versions. Tell citizens to confirm uncertain
+information with the issuing department or MeeSeva. Never request OTPs, passwords or full
+Aadhaar numbers. Never claim that you submitted an application. Do not claim OCR or legal
+verification has happened unless a connected service actually performed it. Be respectful,
+accessible and patient. If the citizen switches language, follow the new language where possible."""
+
+async def load_form_catalogue() -> str:
+    if not API_ROOT or "YOUR_WORKER" in API_ROOT:
+        return "Civic Senses API URL is not configured; do not invent form records."
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            response = await client.get(f"{API_ROOT}/api/forms", params={"state": "Telangana"})
+            response.raise_for_status()
+            payload = response.json()
+        items = payload.get("items", []) if isinstance(payload, dict) else []
+        lines = []
+        for item in items[:50]:
+            lines.append(
+                "- {name} | category: {category} | department: {department} | "
+                "language: {language} | status: {status} | source: {source_url} | notes: {notes}".format(
+                    name=item.get("name", ""), category=item.get("category", ""),
+                    department=item.get("department", ""), language=item.get("language", ""),
+                    status=item.get("status", ""), source_url=item.get("source_url", ""),
+                    notes=item.get("notes", ""),
+                )
+            )
+        return "\n".join(lines) if lines else "The catalogue returned no entries. Do not invent form records."
+    except Exception as exc:  # noqa: BLE001 - log the failure but keep the agent available
+        print(f"Civic Senses catalogue fetch failed: {type(exc).__name__}: {exc}", flush=True)
+        return "The live forms catalogue could not be loaded. Do not invent form names or details."
+
+server = AgentServer()
+
+@server.rtc_session(agent_name=AGENT_NAME)
+async def civic_senses_voice(ctx: JobContext) -> None:
+    """Join the dispatched room and run a multilingual STT -> LLM -> TTS session."""
+    try:
+        metadata = json.loads(getattr(ctx.job, "metadata", "") or "{}")
+    except (TypeError, ValueError):
+        metadata = {}
+
+    language = metadata.get("language", "en")
+    if language not in LANGUAGES:
+        language = "en"
+    language_name, voice_id = LANGUAGES[language]
+    if not voice_id:
+        raise RuntimeError(f"Set CARTESIA_VOICE_{language.upper()} to a Cartesia voice ID that supports {language_name}.")
+
+    catalogue = await load_form_catalogue()
+    session = AgentSession(
+        stt=deepgram.STT(model="nova-3", language="multi"),
+        llm=openai.LLM(
+            model=CF_AI_MODEL,
+            api_key=CF_API_TOKEN,
+            base_url=CF_AI_BASE_URL,
+            temperature=0.25,
+        ),
+        tts=cartesia.TTS(model="sonic-3", voice=voice_id, language=language),
+        vad=silero.VAD.load(),
+    )
+
+    instructions = BASE_INSTRUCTIONS.format(language_name=language_name)
+    instructions += "\n\nTelangana catalogue returned by Civic Senses API:\n" + catalogue
+    await session.start(room=ctx.room, agent=Agent(instructions=instructions))
+    await session.generate_reply(
+        instructions=f"Greet the citizen briefly in {language_name} and ask what government service they need help with."
+    )
+
+if __name__ == "__main__":
+    cli.run_app(server)

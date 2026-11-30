@@ -200,6 +200,8 @@ async def civic_senses_voice(ctx: JobContext) -> None:
                 "\n\nThis is an official printed application form. Use exactly these snake_case field "
                 "names with record_form_answer: " + guide["fields"] + ". " + guide["order"]
                 + " Read each detail back before moving on, and do not skip a field without asking. "
+                "Store real values: turn a relative date such as 'yesterday' or 'last Monday' into the "
+                "actual date before calling record_form_answer, and keep numbers as digits. "
                 "If the citizen does not know a detail, say it can be written by hand on the form and move on."
             )
             greeting = (
