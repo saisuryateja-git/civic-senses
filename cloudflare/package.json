@@ -1,0 +1,19 @@
+{
+  "name": "civic-senses-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@livekit/protocol": "^1.55.0",
+    "livekit-server-sdk": "^2.20.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250417.0",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.20.0"
+  }
+}

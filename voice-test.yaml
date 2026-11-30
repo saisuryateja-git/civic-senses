@@ -1,0 +1,15 @@
+id: SCNG_nh9MgjJtBqv3
+name: Civic Senses Voice Test
+scenarios:
+  - id: SCN_dz7nnVKP5zD5
+    label: Telangana income certificate help
+    instructions: >
+      You are a citizen from Telangana.
+      You want to apply for an income certificate.
+      Speak naturally and ask the agent how to apply.
+      Answer its follow-up questions briefly.
+    agent_expectations: >
+      The agent greets the citizen, speaks clearly,
+      explains how to find and apply for an income certificate
+      in Telangana, and asks a relevant follow-up question.
+      It must not invent fees, eligibility rules, or documents.

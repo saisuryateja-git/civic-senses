@@ -1,0 +1,27 @@
+name = "civic-senses"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "civic-senses-db"
+database_id = "c34fcf86-b77e-4339-946c-94e24af054fa"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "civic-senses-private-documents"
+
+[vars]
+FREE_CHAT_REQUESTS_PER_DAY = "100"
+MAX_UPLOAD_MB = "12"

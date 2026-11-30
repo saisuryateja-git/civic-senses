@@ -1,0 +1,4 @@
+# Set these with `wrangler secret put` for deployed environments.
+LIVEKIT_URL=wss://YOUR_PROJECT.livekit.cloud
+LIVEKIT_API_KEY=your_livekit_api_key
+LIVEKIT_API_SECRET=your_livekit_api_secret
